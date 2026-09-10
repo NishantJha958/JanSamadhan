@@ -28,6 +28,7 @@ const complaintSchema = new mongoose.Schema({
     citizen_feedback_rating: Number,
     citizen_feedback_comments: String,
     ai_analysis: mongoose.Schema.Types.Mixed,
+    upvotes: { type: Number, default: 0 },
     resolved_at: Date,
 }, { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } });
 

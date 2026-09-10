@@ -1,0 +1,28 @@
+{
+  "name": "jan-samadhaan-monorepo",
+  "version": "2.0.0",
+  "description": "Bharat E-Grievance System (Jan Samadhaan) - Production-Grade Full-Stack Civic Platform",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install && npm install --prefix jan-samadhaan-server && npm install --prefix jan-samadhaan-client",
+    "dev": "concurrently -n \"SERVER,CLIENT\" -c \"cyan,magenta\" \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "npm run start --prefix jan-samadhaan-server",
+    "dev:client": "npm run dev --prefix jan-samadhaan-client",
+    "build": "npm run build --prefix jan-samadhaan-client",
+    "seed": "node jan-samadhaan-server/src/seed/seedData.js"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "keywords": [
+    "grievance",
+    "civic-tech",
+    "gemini-ai",
+    "express",
+    "react",
+    "nextjs",
+    "india"
+  ],
+  "author": "Nishant Jha",
+  "license": "MIT"
+}

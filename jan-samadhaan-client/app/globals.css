@@ -654,3 +654,128 @@ body {
     opacity: 1;
   }
 }
+
+/* ── Interactive Nav Pills ───────────────────── */
+.nav-pill {
+  padding: 8px 18px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-pill:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.nav-pill-active {
+  color: #fff;
+  background: linear-gradient(135deg, rgba(255, 153, 51, 0.18), rgba(255, 153, 51, 0.06));
+  border-color: rgba(255, 153, 51, 0.4);
+  box-shadow: 0 4px 16px rgba(255, 153, 51, 0.15);
+}
+
+/* ── Urgent / Emergency Pulse ────────────────── */
+.pulse-emergency {
+  animation: urgentPulse 1.8s infinite;
+}
+
+@keyframes urgentPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+/* ── Upvote Button ───────────────────────────── */
+.btn-upvote {
+  background: rgba(255, 153, 51, 0.1);
+  border: 1px solid rgba(255, 153, 51, 0.3);
+  color: var(--saffron);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-upvote:hover {
+  background: rgba(255, 153, 51, 0.25);
+  transform: scale(1.04);
+}
+
+/* ── Timeline Stepper ────────────────────────── */
+.timeline-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+  margin-top: 16px;
+}
+
+.stepper-item {
+  display: flex;
+  gap: 14px;
+  position: relative;
+}
+
+.stepper-item:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 32px;
+  bottom: -16px;
+  width: 2px;
+  background: var(--border);
+}
+
+.stepper-item.completed:not(:last-child)::after {
+  background: var(--india-green);
+}
+
+.stepper-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+.stepper-icon.active {
+  background: var(--saffron);
+  color: #fff;
+  border-color: var(--saffron);
+  box-shadow: 0 0 12px rgba(255, 153, 51, 0.4);
+}
+
+.stepper-icon.completed {
+  background: var(--india-green);
+  color: #fff;
+  border-color: var(--india-green);
+}

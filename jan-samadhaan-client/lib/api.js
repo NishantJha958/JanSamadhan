@@ -2,7 +2,11 @@ import axios from 'axios';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
-const api = axios.create({ baseURL: API_BASE, withCredentials: false });
+const api = axios.create({
+    baseURL: API_BASE,
+    withCredentials: false,
+    timeout: 15000,
+});
 
 // ─── CITIZEN AUTH ────────────────────────────────────────────────────────────
 export const checkCitizenExists = (phone) => api.post('/citizen/check-exists', { phone });
@@ -19,9 +23,15 @@ export const getCitizenComplaints = (phone) => api.get(`/citizen/complaints?phon
 export const officialLogin = (username, password, govt_id) =>
     api.post('/official/login', { username, password, govt_id });
 
-// ─── COMPLAINTS ──────────────────────────────────────────────────────────────
-export const getComplaints = (department) =>
-    api.get(`/complaints${department ? `?department=${department}` : ''}`);
+// ─── COMPLAINTS & GRIEVANCES ─────────────────────────────────────────────────
+export const getComplaints = (department, status, priority) => {
+    const params = new URLSearchParams();
+    if (department && department !== 'All') params.append('department', department);
+    if (status && status !== 'All') params.append('status', status);
+    if (priority && priority !== 'All') params.append('priority', priority);
+    const qs = params.toString();
+    return api.get(`/complaints${qs ? `?${qs}` : ''}`);
+};
 export const getComplaint = (id) => api.get(`/complaint/${id}`);
 export const submitComplaint = (formData) =>
     api.post('/submit_complaint', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
@@ -30,16 +40,23 @@ export const updateComplaint = (id, formData) =>
 export const giveFeedback = (id, rating, comment) =>
     api.post(`/complaint/${id}/feedback`, { rating, comment });
 export const getTransferHistory = (id) => api.get(`/complaint/${id}/transfers`);
-export const checkDuplicates = (latitude, longitude, category) =>
-    api.post('/check_duplicates', { latitude, longitude, category });
+export const checkDuplicates = (latitude, longitude, category, radius = 50) =>
+    api.post('/check_duplicates', { latitude, longitude, category, radius });
+export const upvoteComplaint = (id) => api.post(`/complaint/${id}/upvote`);
+export const getMapComplaints = () => api.get('/public/map-complaints');
+export const getExportCsvUrl = (department) =>
+    `${API_BASE}/complaints/export/csv${department && department !== 'All' ? `?department=${department}` : ''}`;
 
-// ─── ANALYTICS ────────────────────────────────────────────────────────────────
+// ─── ANALYTICS & TRANSPARENCY ────────────────────────────────────────────────
 export const getAnalytics = (department) =>
-    api.get(`/analytics/dashboard${department ? `?department=${department}` : ''}`);
+    api.get(`/analytics/dashboard${department && department !== 'All' ? `?department=${department}` : ''}`);
 
-// ─── TRANSLATE ────────────────────────────────────────────────────────────────
+// ─── TRANSLATION & LOCALIZATION ──────────────────────────────────────────────
 export const translateText = (text, from = 'auto', to = 'en') =>
     api.post('/translate', { text, from, to });
 export const getLanguages = () => api.get('/languages');
+
+// ─── SYSTEM STATUS ───────────────────────────────────────────────────────────
+export const getSystemHealth = () => api.get('/health');
 
 export default api;

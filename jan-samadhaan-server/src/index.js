@@ -3,26 +3,30 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const path = require('path');
 const dotenv = require('dotenv');
+const morgan = require('morgan');
 
-// Load .env from the server root (one level up from /src)
+// Load .env from the server root
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const app = express();
 
-// Middleware
+// Request logger
+app.use(morgan('dev'));
+
+// CORS configuration - dynamic origin reflection for credentials support
 app.use(cors({
   origin: function (origin, callback) {
-    // Dynamically allow any origin by reflecting it back
-    // This is required when credentials: true is set
     callback(null, true);
   },
-  credentials: true
+  credentials: true,
 }));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Serve uploaded files
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+const uploadsDir = path.join(__dirname, '../uploads');
+app.use('/uploads', express.static(uploadsDir));
 
 // Routes
 app.use('/api/citizen', require('./routes/auth.routes'));
@@ -32,45 +36,102 @@ app.use('/api', require('./routes/complaint.routes'));
 app.use('/api', require('./routes/analytics.routes'));
 app.use('/api', require('./routes/translate.routes'));
 
-// Health check
+// System diagnostic state
+let databaseMode = 'Connecting';
+let memoryServerInstance = null;
+
+// Health & diagnostics endpoint
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'online',
-    version: 'v1.0.0-MERN',
-    database: mongoose.connection.readyState === 1 ? 'MongoDB' : 'Disconnected',
-    time: new Date().toISOString()
+    version: 'v2.0.0-PROD',
+    platform: 'Bharat E-Grievance System (Jan Samadhaan)',
+    database: {
+      connected: mongoose.connection.readyState === 1,
+      mode: databaseMode,
+      host: mongoose.connection.host || 'localhost',
+    },
+    services: {
+      gemini_ai: Boolean(process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY.includes('AIzaSyALINeVUdTjDL1pvN80dIfke2dJbVjVylM')),
+      ai_fallback_nlp: 'Active (Bilingual English/Hindi)',
+      email_smtp: Boolean(process.env.SENDER_EMAIL && process.env.SENDER_PASSWORD),
+      resend_api: Boolean(process.env.RESEND_API_KEY),
+    },
+    uptime_seconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
   });
 });
 
-// Connect to MongoDB and start server
-const PORT = process.env.PORT || 5000;
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/jan-samadhaan';
+// Database connection with automatic embedded failover
+async function connectDatabase() {
+  const primaryUri = process.env.MONGODB_URI;
 
-mongoose.connect(MONGODB_URI)
-  .then(async () => {
-    console.log('✅ MongoDB Connected:', MONGODB_URI.split('@').pop() || MONGODB_URI);
-
-    // Auto-seed officials on first run
-    const Official = require('./models/Official');
-    const count = await Official.countDocuments();
-    if (count === 0) {
-      console.log('🌱 No officials found, running seed...');
-      require('./seed/seedOfficials')();
+  if (primaryUri) {
+    try {
+      console.log('📡 Attempting connection to primary MongoDB...');
+      await mongoose.connect(primaryUri, {
+        serverSelectionTimeoutMS: 4000,
+        connectTimeoutMS: 4000,
+      });
+      databaseMode = 'MongoDB Atlas / External Cluster';
+      console.log('✅ Primary MongoDB Connected successfully!');
+      return;
+    } catch (err) {
+      console.warn('⚠️  Primary MongoDB connection failed:', err.message);
+      console.log('🔄 Initiating zero-config Embedded Database Failover (MongoMemoryServer)...');
     }
+  }
 
-    app.listen(PORT, () => {
-      console.log('='.repeat(60));
-      console.log('🇮🇳 BHARAT E-GRIEVANCE SYSTEM - MERN EDITION');
-      console.log(`🔗 Backend running at: http://localhost:${PORT}`);
-      console.log(`🤖 Gemini AI: ${process.env.GEMINI_API_KEY ? '✅ Configured' : '⚠️ Not configured'}`);
-      console.log(`📧 Email: ${process.env.SENDER_EMAIL ? '✅ Configured' : '⚠️ Not configured'}`);
-      console.log('='.repeat(60));
-    });
-  })
-  .catch(err => {
-    console.error('❌ MongoDB connection failed:', err.message);
-    console.log('💡 Tip: Make sure MongoDB is running or set MONGODB_URI in .env');
+  // Fallback: MongoMemoryServer
+  try {
+    const { MongoMemoryServer } = require('mongodb-memory-server');
+    memoryServerInstance = await MongoMemoryServer.create();
+    const memUri = memoryServerInstance.getUri();
+    await mongoose.connect(memUri);
+    databaseMode = 'Embedded In-Memory (Zero-Config Hackathon/Demo Mode)';
+    console.log(`✅ Embedded MongoMemoryServer connected at: ${memUri}`);
+  } catch (memErr) {
+    console.error('❌ Failed to start embedded MongoDB:', memErr.message);
     process.exit(1);
+  }
+}
+
+// Start Server
+const PORT = process.env.PORT || 5000;
+
+connectDatabase().then(async () => {
+  // Seed database
+  const seedDatabase = require('./seed/seedData');
+  await seedDatabase();
+
+  const server = app.listen(PORT, () => {
+    console.log('='.repeat(65));
+    console.log('🇮🇳  BHARAT E-GRIEVANCE SYSTEM (JAN SAMADHAAN) — PRODUCTION');
+    console.log(`🚀  Backend API Server: http://localhost:${PORT}`);
+    console.log(`💾  Database Mode:      ${databaseMode}`);
+    console.log(`🤖  AI Triaging:        Gemini AI + High-Precision Local NLP`);
+    console.log(`📧  Notification Hub:   Multi-transport (SMTP / Resend / Demo Mock)`);
+    console.log('='.repeat(65));
   });
+
+  // Graceful shutdown
+  const shutdown = async () => {
+    console.log('\n🛑 Gracefully shutting down Jan Samadhaan server...');
+    server.close(async () => {
+      await mongoose.disconnect();
+      if (memoryServerInstance) {
+        await memoryServerInstance.stop();
+      }
+      console.log('👋 Server shutdown complete.');
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}).catch(err => {
+  console.error('Fatal initialization error:', err);
+  process.exit(1);
+});
 
 module.exports = app;
